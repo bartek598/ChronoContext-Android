@@ -1,0 +1,34 @@
+name: Build ChronoContext Android test APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ChronoContext_Android_Native_v0.1.0_source.zip'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Unpack source
+        run: unzip -q ChronoContext_Android_Native_v0.1.0_source.zip -d android-source
+
+      - name: Build and verify signed test APK
+        run: bash android-source/build.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ChronoContext-Android-Native-v0.1.0-test
+          path: android-source/dist/
+          if-no-files-found: error
+          retention-days: 7
