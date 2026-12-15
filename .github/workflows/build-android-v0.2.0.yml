@@ -1,0 +1,44 @@
+name: Build ChronoContext Android v0.2.0 (permanent signature)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    environment: chronocontext-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify source archive and unpack v0.2.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=ChronoContext_Android_Native_v0.2.0_source.zip
+          expected=4858f1716d901b308ab67f25c1940fb7a3dc5eba
+          actual=$(git hash-object -- "$archive")
+          test "$actual" = "$expected" || { echo 'Unexpected source archive'; exit 1; }
+          unzip -q "$archive" -d android-source
+      - name: Compile APK
+        run: bash android-source/build.sh
+      - name: Sign and verify APK
+        env:
+          CHRONO_KEYSTORE_B64: ${{ secrets.CHRONO_KEYSTORE_B64 }}
+          CHRONO_KEYSTORE_PASSWORD: ${{ secrets.CHRONO_KEYSTORE_PASSWORD }}
+          CHRONO_CERT_SHA256: ${{ vars.CHRONO_CERT_SHA256 }}
+        run: bash android-source/sign.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ChronoContext-Android-Native-v0.2.0
+          path: |
+            android-source/dist/ChronoContext_Native_v0.2.0.apk
+            android-source/dist/SHA256.txt
+            android-source/dist/signature.txt
+          if-no-files-found: error
+          retention-days: 7
